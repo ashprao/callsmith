@@ -1,0 +1,189 @@
+name: Release
+
+# Fires only when a version tag is pushed (e.g. v1.0.0-beta.1, v1.0.0).
+# Creates a GitHub Release with four platform artifacts.
+on:
+  push:
+    tags:
+      - 'v*'
+
+# Required for creating the GitHub Release.
+permissions:
+  contents: write
+
+jobs:
+  # ── Platform build matrix ─────────────────────────────────────────────────
+  build:
+    name: Build · ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            goos: darwin
+            goarch: arm64
+            label: darwin-arm64
+            artifact: callsmith-darwin-arm64.zip
+
+          - os: macos-13
+            goos: darwin
+            goarch: amd64
+            label: darwin-amd64
+            artifact: callsmith-darwin-amd64.zip
+
+          - os: ubuntu-latest
+            goos: linux
+            goarch: amd64
+            label: linux-amd64
+            artifact: callsmith-linux-amd64.tar.gz
+
+          - os: windows-latest
+            goos: windows
+            goarch: amd64
+            label: windows-amd64
+            artifact: callsmith-windows-amd64.zip
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Strip the leading 'v' from the tag to get a bare semver string.
+      # e.g. refs/tags/v1.0.0-beta.1 → 1.0.0-beta.1
+      - name: Derive version string
+        id: version
+        shell: bash
+        run: echo "value=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      # ── Linux ──────────────────────────────────────────────────────────────
+      - name: Install Linux graphics dependencies
+        if: matrix.goos == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev xorg-dev
+
+      - name: Install fyne CLI (Linux)
+        if: matrix.goos == 'linux'
+        run: go install fyne.io/fyne/v2/cmd/fyne@v2.7.3
+
+      - name: Package Linux
+        if: matrix.goos == 'linux'
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          COMMIT:  ${{ github.sha }}
+        run: |
+          PKG=github.com/ashprao/callsmith/internal/version
+          go build \
+            -ldflags "-X '${PKG}.Version=${VERSION}' -X '${PKG}.Commit=${COMMIT:0:7}' -X '${PKG}.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)'" \
+            -o callsmith .
+          tar czf ${{ matrix.artifact }} callsmith LICENSE README.md
+
+      # ── macOS ──────────────────────────────────────────────────────────────
+      - name: Install fyne CLI (macOS)
+        if: matrix.goos == 'darwin'
+        run: go install fyne.io/fyne/v2/cmd/fyne@v2.7.3
+
+      - name: Package macOS
+        if: matrix.goos == 'darwin'
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          COMMIT:  ${{ github.sha }}
+          GOARCH:  ${{ matrix.goarch }}
+        run: |
+          PKG=github.com/ashprao/callsmith/internal/version
+          # Build binary with full ldflags.
+          GOARCH=${GOARCH} go build \
+            -ldflags "-X '${PKG}.Version=${VERSION}' -X '${PKG}.Commit=${COMMIT:0:7}' -X '${PKG}.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)'" \
+            -o Callsmith .
+          # Create the .app bundle structure via fyne package.
+          fyne package -os darwin -icon assets/Icon.png \
+            --appVersion "${VERSION}" \
+            --appID io.github.ashprao.callsmith
+          # Swap the bundle's binary with our ldflags-built one.
+          cp Callsmith Callsmith.app/Contents/MacOS/Callsmith
+          # Zip the bundle.
+          zip -r ${{ matrix.artifact }} Callsmith.app
+
+      # ── Windows ────────────────────────────────────────────────────────────
+      - name: Install fyne CLI (Windows)
+        if: matrix.goos == 'windows'
+        run: go install fyne.io/fyne/v2/cmd/fyne@v2.7.3
+
+      - name: Package Windows
+        if: matrix.goos == 'windows'
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.value }}
+          COMMIT:  ${{ github.sha }}
+        run: |
+          PKG=github.com/ashprao/callsmith/internal/version
+          BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          go build \
+            -ldflags "-H windowsgui -X '${PKG}.Version=${VERSION}' -X '${PKG}.Commit=${COMMIT:0:7}' -X '${PKG}.BuildDate=${BUILD_DATE}'" \
+            -o Callsmith.exe .
+          # Use fyne package for Windows manifest and icon embedding.
+          fyne package -os windows -icon assets/Icon.png \
+            --appVersion "${VERSION}" \
+            --appID io.github.ashprao.callsmith
+          # Replace the fyne-built exe with our ldflags-built one.
+          cp Callsmith.exe callsmith.exe || true
+          zip ${{ matrix.artifact }} Callsmith.exe LICENSE README.md
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}
+          retention-days: 7
+
+  # ── GitHub Release ────────────────────────────────────────────────────────
+  release:
+    name: Create GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist/
+          merge-multiple: true
+
+      - name: List artifacts
+        run: ls -lh dist/
+
+      - name: Extract changelog entry for this version
+        id: changelog
+        shell: bash
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          # Extract the block between this version header and the next one.
+          NOTES=$(awk "/^\[${VERSION}\]/{found=1; next} found && /^\[/{exit} found{print}" CHANGELOG.md)
+          # Write multi-line output using the GitHub Actions delimiter syntax.
+          {
+            echo "notes<<EOF"
+            echo "${NOTES}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          PRERELEASE=""
+          if [[ "${{ github.ref_name }}" == *-beta* ]] || [[ "${{ github.ref_name }}" == *-rc* ]]; then
+            PRERELEASE="--prerelease"
+          fi
+          gh release create "${{ github.ref_name }}" dist/* \
+            --title "Callsmith ${{ github.ref_name }}" \
+            --notes "${{ steps.changelog.outputs.notes }}" \
+            ${PRERELEASE}

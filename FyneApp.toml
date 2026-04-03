@@ -1,0 +1,9 @@
+Website = "https://github.com/ashprao/callsmith"
+Name    = "Callsmith"
+ID      = "io.github.ashprao.callsmith"
+Version = "1.0.0-beta.1"
+Build   = 1
+
+[Details]
+  Copyright = "© 2026 Ashwin Rao"
+  License   = "MIT"
