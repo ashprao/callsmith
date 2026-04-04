@@ -4,6 +4,7 @@ package app
 import (
 	"time"
 
+	"github.com/ashprao/callsmith/internal/auth"
 	"github.com/ashprao/callsmith/internal/persistence"
 )
 
@@ -67,8 +68,11 @@ func (m *HistoryManager) RestoreSession(r persistence.HistoryRecord) Session {
 	s.Headers = copyMap(r.Headers)
 	s.QueryParams = copyMap(r.QueryParams)
 	s.Body = r.Body
+	s.AuthMode = auth.AuthMode(r.AuthMode)
 	s.AWSProfile = r.AWSProfile
 	s.AWSRegion = r.AWSRegion
+	s.StatusCode = r.StatusCode
+	s.Timestamp = r.Timestamp
 	return s
 }
 

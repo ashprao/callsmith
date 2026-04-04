@@ -46,7 +46,7 @@ func (a *SigV4Auth) Apply(req *http.Request) error {
 
 	creds, err := awsauth.ResolveCredentials(a.ctx, a.profile)
 	if err != nil {
-		return fmt.Errorf("AWS credentials: %w", err)
+		return err
 	}
 
 	captured, err := a.signer.Sign(a.ctx, req, creds, a.service, a.region)

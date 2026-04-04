@@ -19,15 +19,13 @@ type AppConfig struct {
 	LastAuthMode   string `json:"last_auth_mode"`
 	LastAWSProfile string `json:"last_aws_profile"`
 	LastAWSRegion  string `json:"last_aws_region"`
-	LastAWSService string `json:"last_aws_service"`
 }
 
 // configDefaults returns a sensible default AppConfig for first-run.
 func configDefaults() *AppConfig {
 	return &AppConfig{
-		Version:        1,
-		LastAuthMode:   "none",
-		LastAWSService: "execute-api",
+		Version:      1,
+		LastAuthMode: "none",
 	}
 }
 

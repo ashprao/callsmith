@@ -3,7 +3,11 @@
 // internal/ui and no direct HTTP calls.
 package app
 
-import "github.com/ashprao/callsmith/internal/auth"
+import (
+	"time"
+
+	"github.com/ashprao/callsmith/internal/auth"
+)
 
 // HTTPMethod is a typed constant for HTTP request methods.
 type HTTPMethod string
@@ -54,6 +58,10 @@ type Session struct {
 	APIKeyName     string
 	APIKeyValue    string
 	APIKeyInHeader bool // true = header, false = query param
+
+	// Display-only metadata populated from history records — not sent in HTTP requests.
+	StatusCode int
+	Timestamp  time.Time
 
 	// AWS SigV4 / AWS Profile
 	AWSProfile string

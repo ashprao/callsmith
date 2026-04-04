@@ -16,7 +16,7 @@ Callsmith's primary focus is **frictionless testing of AWS API Gateway endpoints
 - **Large-response handling** — displays first 32 KB instantly; full body available via "Save full body…" for any response size
 - **Request history** — last 50 requests, click any entry to restore the full session
 - **SigV4 debug panel** — shows the canonical request, string-to-sign, and masked access key ID for diagnosing signing issues
-- **Persistent settings** — last-used auth mode, AWS profile, region, and service are restored on next launch; no credentials ever written to disk
+- **Persistent settings** — last-used auth mode, AWS profile, and region are restored on next launch; no credentials ever written to disk
 
 ---
 

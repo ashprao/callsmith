@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
@@ -39,7 +38,7 @@ func NewHistoryPanel(onClear func()) *HistoryPanel {
 			top := vbox.Objects[0].(*widget.Label)
 			bot := vbox.Objects[1].(*widget.Label)
 			top.SetText(string(s.Method) + "  " + truncate(s.URL, 40))
-			bot.SetText(fmt.Sprintf("Session %d", id+1))
+			bot.SetText(fmt.Sprintf("%d  •  %s", s.StatusCode, s.Timestamp.Format("15:04:05")))
 		},
 	)
 	p.list.OnSelected = func(id widget.ListItemID) {
@@ -71,14 +70,4 @@ func truncate(s string, maxLen int) string {
 		return s
 	}
 	return string(runes[:maxLen-1]) + "…"
-}
-
-// historyLabel builds a short description line for a session.
-// Exported for potential use in app.go.
-func historyLabel(s app.Session) string {
-	return fmt.Sprintf("%s  %s  (%s)",
-		s.Method,
-		truncate(s.URL, 30),
-		time.Now().Format("15:04:05"),
-	)
 }

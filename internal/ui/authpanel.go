@@ -32,7 +32,6 @@ type AuthPanel struct {
 	awsKeysSecretKey    *widget.Entry
 	awsKeysSessionToken *widget.Entry
 	awsKeysRegion       *widget.Entry
-	awsKeysService      *widget.Entry
 
 	currentMode auth.AuthMode
 }
@@ -69,8 +68,6 @@ func NewAuthPanel(awsPanel *AWSPanel) *AuthPanel {
 	p.awsKeysSessionToken.SetPlaceHolder("Session Token (optional)")
 	p.awsKeysRegion = widget.NewEntry()
 	p.awsKeysRegion.SetPlaceHolder("e.g. us-east-1")
-	p.awsKeysService = widget.NewEntry()
-	p.awsKeysService.SetPlaceHolder("e.g. execute-api")
 
 	p.subContent = container.NewVBox()
 
@@ -139,7 +136,6 @@ func (p *AuthPanel) setMode(mode auth.AuthMode) {
 				widget.NewFormItem("Secret Access Key", p.awsKeysSecretKey),
 				widget.NewFormItem("Session Token", p.awsKeysSessionToken),
 				widget.NewFormItem("Region", p.awsKeysRegion),
-				widget.NewFormItem("Service", p.awsKeysService),
 			),
 		}
 	}
@@ -173,13 +169,8 @@ func (p *AuthPanel) APIKeyConfig() (name, value string, inHeader bool) {
 }
 
 // AWSKeysConfig returns the static AWS credentials from the AWS Keys sub-panel.
-// The service defaults to "execute-api" when blank.
-func (p *AuthPanel) AWSKeysConfig() (accessKey, secretKey, sessionToken, region, service string) {
-	svc := p.awsKeysService.Text
-	if svc == "" {
-		svc = "execute-api"
-	}
-	return p.awsKeysAccessKey.Text, p.awsKeysSecretKey.Text, p.awsKeysSessionToken.Text, p.awsKeysRegion.Text, svc
+func (p *AuthPanel) AWSKeysConfig() (accessKey, secretKey, sessionToken, region string) {
+	return p.awsKeysAccessKey.Text, p.awsKeysSecretKey.Text, p.awsKeysSessionToken.Text, p.awsKeysRegion.Text
 }
 
 // Validate checks that the required fields for the current mode are filled in.

@@ -70,11 +70,21 @@ func NewApp(
 
 	a.historyPanel.OnSelect = func(s callapp.Session) {
 		a.composer.LoadSession(s)
+		a.responsePanel.Clear()
 	}
 
-	// Left sidebar = auth + history stacked; center = composer (top) + response (bottom).
-	authSection := container.NewVBox(a.authPanel.Container)
-	sidebar := container.NewBorder(authSection, nil, nil, nil, a.historyPanel.Container)
+	// Left sidebar: bold section headers + separator keep auth and history visually distinct.
+	// topFixed is pinned to the top; historyPanel.Container fills the remaining space so
+	// the list scrolls and the Clear button stays anchored at the bottom of the panel.
+	authHeader := widget.NewRichTextFromMarkdown("**Authentication**")
+	histHeader := widget.NewRichTextFromMarkdown("**Request History**")
+	topFixed := container.NewVBox(
+		authHeader,
+		a.authPanel.Container,
+		widget.NewSeparator(),
+		histHeader,
+	)
+	sidebar := container.NewBorder(topFixed, nil, nil, nil, a.historyPanel.Container)
 
 	centerSplit := container.NewVSplit(a.composer.Container, a.responsePanel.Container)
 	centerSplit.SetOffset(0.4)
@@ -85,6 +95,11 @@ func NewApp(
 	a.window.SetContent(root)
 	a.window.SetMaster()
 	a.window.SetMainMenu(a.buildMainMenu())
+
+	// Seed the history list from disk so entries appear immediately on launch
+	// without requiring the user to make a new request first.
+	a.historyPanel.Refresh(a.histMgr.Sessions())
+
 	return a
 }
 
@@ -182,7 +197,6 @@ func (a *App) onSend() {
 			a.config.LastAuthMode = string(session.AuthMode)
 			a.config.LastAWSProfile = session.AWSProfile
 			a.config.LastAWSRegion = session.AWSRegion
-			a.config.LastAWSService = session.AWSService
 			_ = persistence.SaveConfig(a.config)
 		}
 	}()

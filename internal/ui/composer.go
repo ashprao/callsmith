@@ -42,8 +42,9 @@ type Composer struct {
 	OnSend   func()
 	OnCancel func()
 
-	// internal flag to prevent recursive URL<->param sync
-	syncingURL bool
+	// internal flags to prevent recursive sync loops
+	syncingURL    bool
+	syncingRegion bool
 }
 
 type paramRow struct{ key, value *widget.Entry }
@@ -68,7 +69,19 @@ func NewComposer(authPanel *AuthPanel) *Composer {
 		if !c.syncingURL {
 			c.syncParamsFromURL(text)
 		}
+		if !c.syncingRegion {
+			if region := parseRegionFromURL(text); region != "" {
+				c.syncingRegion = true
+				c.authPanel.awsPanel.SetRegion(region)
+				c.authPanel.awsKeysRegion.SetText(region)
+				c.syncingRegion = false
+			}
+		}
 	}
+
+	// Wire region fields → URL (reverse direction of URL → region).
+	authPanel.awsPanel.OnRegionChanged = func(region string) { c.applyRegionToURL(region) }
+	authPanel.awsKeysRegion.OnChanged = func(region string) { c.applyRegionToURL(region) }
 
 	// Send / Cancel buttons.
 	c.sendBtn = widget.NewButtonWithIcon("Send", theme.MediaPlayIcon(), func() {
@@ -221,9 +234,10 @@ func (c *Composer) CurrentSession() app.Session {
 	case auth.AuthModeSigV4:
 		s.AWSProfile = c.authPanel.awsPanel.Profile()
 		s.AWSRegion = c.authPanel.awsPanel.Region()
-		s.AWSService = c.authPanel.awsPanel.Service()
+		s.AWSService = "execute-api"
 	case auth.AuthModeAWSKeys:
-		s.AWSAccessKey, s.AWSSecretKey, s.AWSSessionToken, s.AWSRegion, s.AWSService = c.authPanel.AWSKeysConfig()
+		s.AWSAccessKey, s.AWSSecretKey, s.AWSSessionToken, s.AWSRegion = c.authPanel.AWSKeysConfig()
+		s.AWSService = "execute-api"
 	}
 	return s
 }
@@ -264,15 +278,7 @@ func (c *Composer) LoadSession(s app.Session) {
 	}
 	c.authPanel.awsPanel.SetProfile(s.AWSProfile)
 	c.authPanel.awsPanel.SetRegion(s.AWSRegion)
-	// AWS Keys: restore region/service only; keys are never persisted
-	if s.AuthMode == auth.AuthModeAWSKeys {
-		c.authPanel.awsKeysRegion.SetText(s.AWSRegion)
-		svc := s.AWSService
-		if svc == "" {
-			svc = "execute-api"
-		}
-		c.authPanel.awsKeysService.SetText(svc)
-	}
+	c.authPanel.awsKeysRegion.SetText(s.AWSRegion)
 
 	// Normalise URL to match loaded params.
 	c.syncParamsFromURL(s.URL)
@@ -290,4 +296,57 @@ func (c *Composer) SetSending(sending bool) {
 		c.sendBtn.Enable()
 		c.cancelBtn.Disable()
 	}
+}
+
+// parseRegionFromURL extracts the AWS region from a standard API Gateway URL.
+// The pattern is: {api-id}.execute-api.{region}.amazonaws.com
+// Returns "" when the URL does not match the pattern.
+func parseRegionFromURL(rawURL string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	host := u.Hostname()
+	const marker = ".execute-api."
+	idx := strings.Index(host, marker)
+	if idx < 0 {
+		return ""
+	}
+	rest := host[idx+len(marker):]
+	parts := strings.SplitN(rest, ".", 2)
+	if len(parts) == 0 || parts[0] == "" {
+		return ""
+	}
+	return parts[0]
+}
+
+// applyRegionToURL replaces the region segment in an API Gateway URL when the
+// user edits a region field. Does nothing for non-API-Gateway URLs.
+func (c *Composer) applyRegionToURL(region string) {
+	if c.syncingRegion || region == "" {
+		return
+	}
+	u, err := url.Parse(c.urlEntry.Text)
+	if err != nil || u.Host == "" {
+		return
+	}
+	host := u.Hostname()
+	const marker = ".execute-api."
+	idx := strings.Index(host, marker)
+	if idx < 0 {
+		return
+	}
+	rest := host[idx+len(marker):]
+	parts := strings.SplitN(rest, ".", 2)
+	if len(parts) < 2 || parts[0] == region {
+		return
+	}
+	newHost := host[:idx] + marker + region + "." + parts[1]
+	if port := u.Port(); port != "" {
+		newHost += ":" + port
+	}
+	u.Host = newHost
+	c.syncingRegion = true
+	c.urlEntry.SetText(u.String())
+	c.syncingRegion = false
 }

@@ -4,6 +4,7 @@ package awsauth
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -27,15 +28,35 @@ func ResolveCredentials(ctx context.Context, profile string) (aws.Credentials, e
 		)
 	}
 	if err != nil {
-		return aws.Credentials{}, fmt.Errorf("load AWS config for profile %q: %w", profile, err)
+		return aws.Credentials{}, friendlyCredentialError(profile, err)
 	}
 
 	creds, err := cfg.Credentials.Retrieve(ctx)
 	if err != nil {
-		return aws.Credentials{}, fmt.Errorf("retrieve credentials for profile %q: %w", profile, err)
+		return aws.Credentials{}, friendlyCredentialError(profile, err)
 	}
 	if !creds.HasKeys() {
-		return aws.Credentials{}, fmt.Errorf("no credentials found for profile %q", profile)
+		return aws.Credentials{}, fmt.Errorf("no AWS credentials found for profile %q — check your AWS configuration", profile)
 	}
 	return creds, nil
+}
+
+// friendlyCredentialError translates raw AWS SDK credential errors into
+// actionable user-facing messages. Unknown errors are returned unchanged.
+func friendlyCredentialError(profile string, err error) error {
+	msg := err.Error()
+	switch {
+	case strings.Contains(msg, "SSO session has expired") ||
+		strings.Contains(msg, "failed to refresh cached credentials"):
+		return fmt.Errorf("AWS SSO session expired for profile %q — run: aws sso login --profile %s", profile, profile)
+	case strings.Contains(msg, "no SSO token found") ||
+		strings.Contains(msg, "failed to load SSO token"):
+		return fmt.Errorf("no active AWS SSO session for profile %q — run: aws sso login --profile %s", profile, profile)
+	case strings.Contains(msg, "failed to get shared config profile"):
+		return fmt.Errorf("AWS profile %q was not found — check that it is defined in ~/.aws/config", profile)
+	case strings.Contains(msg, "ExpiredToken"):
+		return fmt.Errorf("AWS temporary credentials for profile %q have expired — refresh them and try again", profile)
+	default:
+		return err
+	}
 }

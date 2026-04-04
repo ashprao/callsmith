@@ -30,7 +30,7 @@ type ResponsePanel struct {
 	timeBound   binding.String
 
 	// Body tab.
-	bodyEntry   *widget.Entry
+	bodyLabel   *readOnlyEntry
 	truncNotice *widget.Label
 	saveBtn     *widget.Button
 	fullBody    string // complete body retained for save-to-file
@@ -63,8 +63,7 @@ func NewResponsePanel(win fyne.Window) *ResponsePanel {
 	statusBar := container.NewHBox(statusLabel, timeLabel)
 
 	// Body tab.
-	rp.bodyEntry = widget.NewMultiLineEntry()
-	rp.bodyEntry.Wrapping = fyne.TextWrapOff // word-wrap is extremely expensive in Fyne for large text
+	rp.bodyLabel = newReadOnlyEntry()
 
 	rp.truncNotice = widget.NewLabel("")
 	rp.truncNotice.Hide()
@@ -83,7 +82,7 @@ func NewResponsePanel(win fyne.Window) *ResponsePanel {
 	bodyTab := container.NewBorder(
 		container.NewVBox(rp.truncNotice, rp.saveBtn),
 		nil, nil, nil,
-		rp.bodyEntry,
+		rp.bodyLabel,
 	)
 
 	// Headers tab.
@@ -128,9 +127,11 @@ func NewResponsePanel(win fyne.Window) *ResponsePanel {
 // Must be called from the main goroutine (wrap with fyne.Do if called from goroutine).
 func (rp *ResponsePanel) DisplayResult(result app.Result) {
 	if result.Err != nil {
-		_ = rp.statusBound.Set("Error: " + result.Err.Error())
+		_ = rp.statusBound.Set("Error")
 		_ = rp.timeBound.Set("")
-		rp.bodyEntry.SetText("")
+		rp.bodyLabel.Wrapping = fyne.TextWrapWord
+		rp.bodyLabel.SetText(result.Err.Error())
+		rp.bodyLabel.Refresh()
 		rp.responseHeaders = nil
 		rp.headerList.Refresh()
 		rp.truncNotice.Hide()
@@ -148,6 +149,8 @@ func (rp *ResponsePanel) DisplayResult(result app.Result) {
 	// Keep the complete body for save-to-file, then cap what goes into the
 	// widget. MultiLineEntry does a full layout on every SetText call, so
 	// sending megabytes of text freezes the UI.
+	// Restore TextWrapOff in case a previous error set TextWrapWord.
+	rp.bodyLabel.Wrapping = fyne.TextWrapOff
 	rp.fullBody = r.Body
 	displayBody := r.Body
 	displayTruncated := len(r.Body) > displayBodyBytes
@@ -159,7 +162,8 @@ func (rp *ResponsePanel) DisplayResult(result app.Result) {
 			displayBody = displayBody[:len(displayBody)-1]
 		}
 	}
-	rp.bodyEntry.SetText(displayBody)
+	rp.bodyLabel.SetText(displayBody)
+	rp.bodyLabel.Refresh()
 
 	switch {
 	case r.BodyTruncated:
@@ -228,4 +232,78 @@ func (rp *ResponsePanel) toggleDebugPanel() {
 		rp.debugSection.Hide()
 		rp.toggleDebug.SetText("Show Debug Info")
 	}
+}
+
+// Clear resets the panel to its initial empty state. Call this when the user
+// selects a history entry so stale response data from a previous request is
+// not shown alongside the newly loaded request. Must be called from the main
+// goroutine.
+func (rp *ResponsePanel) Clear() {
+	_ = rp.statusBound.Set("— No response yet —")
+	_ = rp.timeBound.Set("")
+	rp.bodyLabel.Wrapping = fyne.TextWrapOff
+	rp.bodyLabel.SetText("")
+	rp.bodyLabel.Refresh()
+	rp.fullBody = ""
+	rp.responseHeaders = nil
+	rp.headerList.Refresh()
+	rp.truncNotice.Hide()
+	rp.saveBtn.Hide()
+	rp.debugEntry.SetText("")
+}
+
+// readOnlyEntry is a non-editable, fully selectable multiline text view.
+// It uses the ExtendBaseWidget pattern over widget.Entry so that Fyne routes
+// all events through this outer struct and the widget renders correctly.
+// This gives Cmd+A (Select All), click-drag selection with auto-scroll, and
+// bidirectional scrolling for long lines — none of which widget.Label provides.
+type readOnlyEntry struct {
+	widget.Entry
+}
+
+func newReadOnlyEntry() *readOnlyEntry {
+	e := &readOnlyEntry{}
+	e.MultiLine = true
+	e.Wrapping = fyne.TextWrapOff
+	e.ExtendBaseWidget(e)
+	return e
+}
+
+// TypedRune blocks all printable character input.
+func (e *readOnlyEntry) TypedRune(_ rune) {}
+
+// TypedKey passes navigation and selection keys through to Entry but swallows
+// keys that would modify the text content.
+func (e *readOnlyEntry) TypedKey(key *fyne.KeyEvent) {
+	switch key.Name {
+	case fyne.KeyBackspace, fyne.KeyDelete, fyne.KeyReturn, fyne.KeyEnter, fyne.KeyTab:
+		return
+	default:
+		e.Entry.TypedKey(key)
+	}
+}
+
+// TypedShortcut allows copy and select-all; silently discards cut and paste.
+func (e *readOnlyEntry) TypedShortcut(s fyne.Shortcut) {
+	switch s.(type) {
+	case *fyne.ShortcutCopy, *fyne.ShortcutSelectAll:
+		e.Entry.TypedShortcut(s)
+	}
+}
+
+// TappedSecondary overrides Entry's right-click menu to show only Copy and
+// Select All — Cut and Paste are omitted because this entry is read-only.
+func (e *readOnlyEntry) TappedSecondary(pe *fyne.PointEvent) {
+	c := fyne.CurrentApp().Driver().CanvasForObject(e)
+	if c == nil {
+		return
+	}
+	clipboard := fyne.CurrentApp().Clipboard()
+	copyItem := fyne.NewMenuItem("Copy", func() {
+		e.Entry.TypedShortcut(&fyne.ShortcutCopy{Clipboard: clipboard})
+	})
+	selectAllItem := fyne.NewMenuItem("Select All", func() {
+		e.Entry.TypedShortcut(&fyne.ShortcutSelectAll{})
+	})
+	widget.NewPopUpMenu(fyne.NewMenu("", copyItem, selectAllItem), c).ShowAtPosition(pe.AbsolutePosition)
 }

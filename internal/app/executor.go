@@ -97,7 +97,7 @@ func (e *Executor) execute(ctx context.Context, session Session) Result {
 		return Result{Err: err}
 	}
 	if err := provider.Apply(req); err != nil {
-		return Result{Err: fmt.Errorf("apply auth: %w", err)}
+		return Result{Err: err}
 	}
 
 	// Extract debug capture if this is an AWS signing provider.
