@@ -88,7 +88,7 @@ Required only if you want to develop Callsmith or build for a platform not cover
 | Go | 1.25+ | `go version` to check |
 | Xcode Command Line Tools | latest | macOS only — `xcode-select --install` |
 | `libgl1-mesa-dev` + `xorg-dev` | via apt | Linux only |
-| `fyne` CLI | v2.7.3 | `go install fyne.io/fyne/v2/cmd/fyne@v2.7.3` |
+| `fyne` CLI | v1.7.0 | `go install fyne.io/tools/cmd/fyne@v1.7.0` |
 
 ### Commands
 

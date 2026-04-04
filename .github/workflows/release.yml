@@ -27,7 +27,7 @@ jobs:
             label: darwin-arm64
             artifact: callsmith-darwin-arm64.zip
 
-          - os: macos-13
+          - os: macos-latest
             goos: darwin
             goarch: amd64
             label: darwin-amd64
@@ -69,7 +69,7 @@ jobs:
 
       - name: Install fyne CLI (Linux)
         if: matrix.goos == 'linux'
-        run: go install fyne.io/fyne/v2/cmd/fyne@v2.7.3
+        run: go install fyne.io/tools/cmd/fyne@v1.7.0
 
       - name: Package Linux
         if: matrix.goos == 'linux'
@@ -86,7 +86,7 @@ jobs:
       # ── macOS ──────────────────────────────────────────────────────────────
       - name: Install fyne CLI (macOS)
         if: matrix.goos == 'darwin'
-        run: go install fyne.io/fyne/v2/cmd/fyne@v2.7.3
+        run: go install fyne.io/tools/cmd/fyne@v1.7.0
 
       - name: Package macOS
         if: matrix.goos == 'darwin'
@@ -111,7 +111,7 @@ jobs:
       # ── Windows ────────────────────────────────────────────────────────────
       - name: Install fyne CLI (Windows)
         if: matrix.goos == 'windows'
-        run: go install fyne.io/fyne/v2/cmd/fyne@v2.7.3
+        run: go install fyne.io/tools/cmd/fyne@v1.7.0
 
       - name: Package Windows
         if: matrix.goos == 'windows'
@@ -129,7 +129,7 @@ jobs:
           # fyne reads Name, ID, Version from FyneApp.toml [Details] automatically.
           # --executable tells fyne to embed our binary instead of rebuilding.
           fyne package -os windows --executable Callsmith.exe -icon assets/Icon.png
-          zip ${{ matrix.artifact }} Callsmith.exe LICENSE README.md
+          7z a ${{ matrix.artifact }} Callsmith.exe LICENSE README.md
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

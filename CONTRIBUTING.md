@@ -15,7 +15,7 @@ release.
 | Go 1.22+ | `go version` to check |
 | Xcode Command Line Tools (macOS) | `xcode-select --install` |
 | `libgl1-mesa-dev` + `xorg-dev` (Linux) | `sudo apt-get install libgl1-mesa-dev xorg-dev` |
-| `fyne` CLI | `go install fyne.io/fyne/v2/cmd/fyne@v2.7.3` |
+| `fyne` CLI | `go install fyne.io/tools/cmd/fyne@v1.7.0` |
 
 ### Build commands
 
