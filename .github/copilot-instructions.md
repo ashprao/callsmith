@@ -18,8 +18,8 @@ make build
 # Build a plain binary (version shows as "dev")
 go build -o Callsmith .
 
-# Fyne packaging (macOS, produces .app with correct version)
-make package-darwin
+# Fyne packaging (produces .app / tarball / zip for the current host platform)
+make package
 
 # Run all tests
 make test
@@ -158,14 +158,26 @@ These rules are binding for all contributors and coding agents. Read [docs/CICD.
 
 ### Version flow
 
-1. Edit `FyneApp.toml` `Version` field
-2. Add an entry to `CHANGELOG.md`
+Two version concepts coexist — do not conflate them:
+
+| Variable | Source | Value example | Used for |
+|---|---|---|---|
+| `FYNE_VERSION` | `FyneApp.toml [Details] Version` | `1.0.0` | Apple `Info.plist`, Windows manifest — `x.y.z` integers only |
+| `RELEASE_VERSION` | Latest `git tag` (v-prefix stripped) | `1.0.0-beta.1` | ldflags → binary About dialog, `make help` footer |
+
+**Release steps:**
+
+1. Set `FyneApp.toml [Details] Version` to the `x.y.z` base (no pre-release suffix)
+2. Add an entry to `CHANGELOG.md` using the full version (e.g. `[1.0.0-beta.1]`)
 3. Commit both, push to `main`, wait for CI green
-4. `git tag v<version> && git push origin v<version>`
+4. `git tag v1.0.0-beta.1 && git push origin v1.0.0-beta.1`
 5. Monitor the Release workflow in GitHub Actions
+
+**Key rule:** `RELEASE_VERSION` (full semver) flows into the binary via `-ldflags`. `FYNE_VERSION` (`x.y.z`) is only for OS metadata. Never put a pre-release suffix in `FyneApp.toml`.
 
 ### What NOT to do
 
-- Do not run `fyne package` without the `--appVersion` flag in any automated context — this results in `Info.plist` showing the FyneApp.toml version only, not the ldflags version.
+- Do not pass `--appVersion` or `--appID` to `fyne package` — these are read from `FyneApp.toml [Details]` automatically. Overriding them on the command line bypasses the metadata file and will cause `Info.plist` version mismatches.
+- Do not put a pre-release suffix (e.g. `-beta.1`) in `FyneApp.toml [Details] Version` — Apple and Windows metadata only accept `x.y.z`.
 - Do not add `AWSAccessKey`, `AWSSecretKey`, or `AWSSessionToken` to any persistence call, history record, or log statement.
 - Do not add a new platform target to the release matrix without first verifying cross-compilation works locally.

@@ -96,16 +96,15 @@ jobs:
           GOARCH:  ${{ matrix.goarch }}
         run: |
           PKG=github.com/ashprao/callsmith/internal/version
-          # Build binary with full ldflags.
+          # Build binary with full ldflags. Use a distinct name so fyne package
+          # does not treat it as a stale build artifact.
           GOARCH=${GOARCH} go build \
             -ldflags "-X '${PKG}.Version=${VERSION}' -X '${PKG}.Commit=${COMMIT:0:7}' -X '${PKG}.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)'" \
-            -o Callsmith .
-          # Create the .app bundle structure via fyne package.
-          fyne package -os darwin -icon assets/Icon.png \
-            --appVersion "${VERSION}" \
-            --appID io.github.ashprao.callsmith
-          # Swap the bundle's binary with our ldflags-built one.
-          cp Callsmith Callsmith.app/Contents/MacOS/Callsmith
+            -o callsmith .
+          # fyne reads Name, ID, Version from FyneApp.toml [Details] automatically.
+          # --executable tells fyne to embed our binary instead of rebuilding.
+          fyne package -os darwin --executable callsmith -icon assets/Icon.png
+          rm callsmith
           # Zip the bundle.
           zip -r ${{ matrix.artifact }} Callsmith.app
 
@@ -123,15 +122,13 @@ jobs:
         run: |
           PKG=github.com/ashprao/callsmith/internal/version
           BUILD_DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          # Build binary with full ldflags.
           go build \
             -ldflags "-H windowsgui -X '${PKG}.Version=${VERSION}' -X '${PKG}.Commit=${COMMIT:0:7}' -X '${PKG}.BuildDate=${BUILD_DATE}'" \
             -o Callsmith.exe .
-          # Use fyne package for Windows manifest and icon embedding.
-          fyne package -os windows -icon assets/Icon.png \
-            --appVersion "${VERSION}" \
-            --appID io.github.ashprao.callsmith
-          # Replace the fyne-built exe with our ldflags-built one.
-          cp Callsmith.exe callsmith.exe || true
+          # fyne reads Name, ID, Version from FyneApp.toml [Details] automatically.
+          # --executable tells fyne to embed our binary instead of rebuilding.
+          fyne package -os windows --executable Callsmith.exe -icon assets/Icon.png
           zip ${{ matrix.artifact }} Callsmith.exe LICENSE README.md
 
       - name: Upload artifact

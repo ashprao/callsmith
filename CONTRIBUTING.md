@@ -38,11 +38,8 @@ make vet
 # Generate placeholder icon (required once before packaging)
 make icon
 
-# Package as macOS .app (macOS host only)
-make package-darwin
-
-# Package Linux tarball
-make package-linux
+# Package for the current platform
+make package
 
 # Validate readiness before tagging a release
 make release-check

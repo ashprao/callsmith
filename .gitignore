@@ -1,6 +1,10 @@
 # ── Binaries ──────────────────────────────────────────────────────────────────
 Callsmith
 Callsmith.exe
+callsmith-ldflags-tmp
+
+# ── Build output directory ─────────────────────────────────────────────────────
+build/
 
 # Go build cache and test output
 *.test

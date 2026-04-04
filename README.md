@@ -48,6 +48,35 @@ AWS credentials are read from the standard locations (`~/.aws/config`, `~/.aws/c
 
 ---
 
+## Install via `go install`
+
+If you already have Go installed you can install Callsmith directly without cloning the repository:
+
+```bash
+# Install a specific release (recommended while pre-release tags are the latest)
+go install github.com/ashprao/callsmith@v1.0.0-beta.1
+
+# Once stable releases are published, @latest will resolve correctly
+go install github.com/ashprao/callsmith@latest
+```
+
+The `callsmith` binary is placed in `$GOPATH/bin` (typically `~/go/bin`). Make sure that directory is on your `$PATH`.
+
+**Prerequisites** — Fyne requires a C compiler and OS graphics libraries, same as [Build from Source](#build-from-source):
+
+| Platform | Requirement |
+|---|---|
+| macOS | Xcode Command Line Tools — `xcode-select --install` |
+| Linux | `libgl1-mesa-dev` and `xorg-dev` via apt |
+| Windows | A MinGW-w64 C compiler on `PATH` |
+
+**Caveats**
+
+- The version string shown in the app will read `dev` — `go install` does not inject build-time ldflags. This is cosmetic only.
+- On macOS, `go install` produces a plain command-line binary, **not** a `.app` bundle. Run it from a terminal (`callsmith`) or add `~/go/bin` to your `$PATH`. There is no Dock icon. Use the release `.app` bundle from the [Download](#download) section if you want native macOS integration.
+
+---
+
 ## Build from Source
 
 Required only if you want to develop Callsmith or build for a platform not covered by the release artifacts.
@@ -73,8 +102,8 @@ make build
 # Run all tests
 make test
 
-# Package as a macOS .app bundle
-make package-darwin
+# Package for the current platform
+make package
 
 # See all available targets
 make

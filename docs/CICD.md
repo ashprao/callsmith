@@ -246,8 +246,7 @@ If code signing is added in a future phase:
 
 ```bash
 make release-check    # validates version, changelog, vet, test
-make package-darwin   # produces callsmith-darwin-arm64.zip (macOS host only)
-make package-linux    # produces callsmith-linux-amd64.tar.gz
+make package          # produces the artifact for the current host platform
 ```
 
 ---
