@@ -40,12 +40,14 @@ endif
 # ── Build directory and output names ─────────────────────────────────────────
 BUILD_DIR        := build
 BINARY           := $(BUILD_DIR)/Callsmith
+HOST_ARCH        := $(shell go env GOARCH)
 APP_DARWIN_ARM64 := $(BUILD_DIR)/callsmith-darwin-arm64.zip
 APP_DARWIN_AMD64 := $(BUILD_DIR)/callsmith-darwin-amd64.zip
-APP_LINUX        := $(BUILD_DIR)/callsmith-linux-amd64.tar.gz
+APP_LINUX_AMD64  := $(BUILD_DIR)/callsmith-linux-amd64.tar.gz
+APP_LINUX_ARM64  := $(BUILD_DIR)/callsmith-linux-arm64.tar.gz
 APP_WINDOWS      := $(BUILD_DIR)/callsmith-windows-amd64.zip
 
-.PHONY: help build test vet package package-darwin package-linux package-windows clean release-check icon
+.PHONY: help build test vet package package-darwin package-linux package-linux-amd64 package-linux-arm64 package-windows install-desktop clean release-check icon
 
 # ── Help (default) ───────────────────────────────────────────────────────────
 help: ## Show this help message
@@ -73,8 +75,10 @@ ifeq ($(HOST_OS),darwin)
 	$(MAKE) package-darwin
 else ifeq ($(HOST_OS),linux)
 	$(MAKE) package-linux
-else
+else ifeq ($(HOST_OS),windows)
 	$(MAKE) package-windows
+else
+	$(error Unsupported host OS: $(HOST_OS))
 endif
 
 # macOS: build the binary with ldflags first, then pass it to fyne package via
@@ -99,17 +103,39 @@ package-darwin:
 	 cd $$BUILDDIR && zip -r callsmith-darwin-arm64.zip Callsmith.app; \
 	 echo "✓ $(APP_DARWIN_ARM64)"
 
-package-linux:
+package-linux: ## Route Linux packaging to the host architecture target
+	@echo "Routing Linux packaging for host arch: $(HOST_ARCH)"
+ifeq ($(HOST_ARCH),amd64)
+	$(MAKE) package-linux-amd64
+else ifeq ($(HOST_ARCH),arm64)
+	$(MAKE) package-linux-arm64
+else
+	$(error Unsupported Linux architecture: $(HOST_ARCH))
+endif
+
+package-linux-amd64: ## Package Linux amd64 artifact
 	@echo "Note: package-linux only works on a Linux host. Use 'make package' for automatic host detection."
 	@mkdir -p $(BUILD_DIR)
 	@set -e; \
 	 TMPBIN="$(CURDIR)/$(BUILD_DIR)/callsmith"; \
 	 trap "rm -f $$TMPBIN" EXIT; \
-	 echo "→ Building Linux binary with ldflags..."; \
+	 echo "→ Building Linux amd64 binary with ldflags..."; \
 	 GOOS=linux GOARCH=amd64 go build -ldflags "$(LDFLAGS)" -o $$TMPBIN .; \
 	 echo "→ Creating tarball..."; \
-	 tar czf $(APP_LINUX) -C "$(CURDIR)/$(BUILD_DIR)" callsmith -C "$(CURDIR)" LICENSE README.md; \
-	 echo "✓ $(APP_LINUX)"
+	 tar czf $(APP_LINUX_AMD64) -C "$(CURDIR)/$(BUILD_DIR)" callsmith -C "$(CURDIR)" LICENSE README.md; \
+	 echo "✓ $(APP_LINUX_AMD64)"
+
+package-linux-arm64: ## Package Linux arm64 artifact
+	@echo "Note: package-linux only works on a Linux host. Use 'make package' for automatic host detection."
+	@mkdir -p $(BUILD_DIR)
+	@set -e; \
+	 TMPBIN="$(CURDIR)/$(BUILD_DIR)/callsmith"; \
+	 trap "rm -f $$TMPBIN" EXIT; \
+	 echo "→ Building Linux arm64 binary with ldflags..."; \
+	 GOOS=linux GOARCH=arm64 go build -ldflags "$(LDFLAGS)" -o $$TMPBIN .; \
+	 echo "→ Creating tarball..."; \
+	 tar czf $(APP_LINUX_ARM64) -C "$(CURDIR)/$(BUILD_DIR)" callsmith -C "$(CURDIR)" LICENSE README.md; \
+	 echo "✓ $(APP_LINUX_ARM64)"
 
 package-windows:
 	@echo "Note: package-windows only works on a Windows host. Use 'make package' for automatic host detection."
@@ -128,6 +154,13 @@ package-windows:
 	 echo "→ Creating zip..."; \
 	 cd $$BUILDDIR && zip -j callsmith-windows-amd64.zip Callsmith.exe ../LICENSE ../README.md; \
 	 echo "✓ $(APP_WINDOWS)"
+
+install-desktop: package ## Package for host and install desktop launcher on Linux
+ifeq ($(HOST_OS),linux)
+	./scripts/linux-install-to-desktop.sh --tarball "$(BUILD_DIR)/callsmith-linux-$(HOST_ARCH).tar.gz"
+else
+	$(error install-desktop is supported on Linux hosts only)
+endif
 
 # ── Release gate ─────────────────────────────────────────────────────────────
 # Run this before pushing a tag.  Checks that CHANGELOG.md has an entry for

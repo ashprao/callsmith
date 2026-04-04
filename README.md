@@ -109,6 +109,16 @@ make package
 make
 ```
 
+### Linux Desktop Launcher (Source Build)
+
+If you have cloned the repository and want Callsmith to appear in your app menu (Activities), run:
+
+```bash
+make install-desktop
+```
+
+This packages for the current Linux host architecture and runs `scripts/linux-install-to-desktop.sh` to install locally to `~/.local/opt/callsmith` and create a launcher in `~/.local/share/applications`.
+
 For the full contributor workflow — branching, versioning, and the release checklist — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ---
