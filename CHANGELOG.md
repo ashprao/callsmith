@@ -37,9 +37,9 @@ from their local machine without manual credential management.
   `package-darwin`, `package-linux`, `package-windows`, and `release-check`
   targets; version injected via ldflags from `FyneApp.toml`.
 - **GitHub Actions CI** — vet + test + build gate on every push to `main`.
-- **GitHub Actions release** — four-platform artifact build triggered by
+- **GitHub Actions release** — three-platform artifact build triggered by
   version tags; produces `callsmith-darwin-arm64.zip`,
-  `callsmith-darwin-amd64.zip`, `callsmith-linux-amd64.tar.gz`,
+  `callsmith-linux-amd64.tar.gz`,
   `callsmith-windows-amd64.zip`.
 
 ---

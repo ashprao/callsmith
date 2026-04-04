@@ -1,7 +1,7 @@
 name: Release
 
 # Fires only when a version tag is pushed (e.g. v1.0.0-beta.1, v1.0.0).
-# Creates a GitHub Release with four platform artifacts.
+# Creates a GitHub Release with three platform artifacts.
 on:
   push:
     tags:
@@ -26,12 +26,6 @@ jobs:
             goarch: arm64
             label: darwin-arm64
             artifact: callsmith-darwin-arm64.zip
-
-          - os: macos-latest
-            goos: darwin
-            goarch: amd64
-            label: darwin-amd64
-            artifact: callsmith-darwin-amd64.zip
 
           - os: ubuntu-latest
             goos: linux

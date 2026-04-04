@@ -42,7 +42,6 @@ BUILD_DIR        := build
 BINARY           := $(BUILD_DIR)/Callsmith
 HOST_ARCH        := $(shell go env GOARCH)
 APP_DARWIN_ARM64 := $(BUILD_DIR)/callsmith-darwin-arm64.zip
-APP_DARWIN_AMD64 := $(BUILD_DIR)/callsmith-darwin-amd64.zip
 APP_LINUX_AMD64  := $(BUILD_DIR)/callsmith-linux-amd64.tar.gz
 APP_LINUX_ARM64  := $(BUILD_DIR)/callsmith-linux-arm64.tar.gz
 APP_WINDOWS      := $(BUILD_DIR)/callsmith-windows-amd64.zip

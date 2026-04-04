@@ -36,7 +36,6 @@ Once released, pre-built binaries will be available on the [Releases](https://gi
 | Platform | File (when available) |
 |---|---|
 | macOS (Apple Silicon) | `callsmith-darwin-arm64.zip` → `Callsmith.app` |
-| macOS (Intel) | `callsmith-darwin-amd64.zip` → `Callsmith.app` |
 | Linux amd64 | `callsmith-linux-amd64.tar.gz` → `callsmith` binary |
 | Windows amd64 | `callsmith-windows-amd64.zip` → `Callsmith.exe` |
 
@@ -137,7 +136,6 @@ Release artifacts produced per tag:
 | File | Contents |
 |---|---|
 | `callsmith-darwin-arm64.zip` | `Callsmith.app` for Apple Silicon Macs |
-| `callsmith-darwin-amd64.zip` | `Callsmith.app` for Intel Macs |
 | `callsmith-linux-amd64.tar.gz` | Binary + LICENSE + README for Linux |
 | `callsmith-windows-amd64.zip` | `Callsmith.exe` for Windows |
 
